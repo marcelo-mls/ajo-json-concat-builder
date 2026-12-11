@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react';
 import { CodeEditor } from './CodeEditor';
+import { Documentation } from './Documentation';
 import { exampleJson } from './example';
 import { bodyParameterCount, validatePayload } from './engine/payload';
 import type { ConcatToken } from './engine/model';
@@ -234,6 +235,7 @@ export function App() {
             <button className="button" aria-label="Limpar workspace" onClick={() => replaceWorkspace('')} title="Limpar workspace">
               <Icon name="trash" /> <span>Limpar</span>
             </button>
+            <Documentation />
             <button className="icon-button theme-button" aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'}
               title={dark ? 'Tema claro' : 'Tema escuro'} onClick={() => setDark(!dark)}>
               <Icon name={dark ? 'sun' : 'moon'} size={17} />

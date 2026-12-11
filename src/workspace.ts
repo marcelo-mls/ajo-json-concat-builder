@@ -142,7 +142,7 @@ export function snapshotWorkspace(state: Workspace): WorkspaceSnapshot {
   };
 }
 
-export function restoreWorkspace(snapshot: WorkspaceSnapshot): Workspace | null {
+export function restoreWorkspace(snapshot: WorkspaceSnapshot): Workspace {
   const state = createWorkspaceState();
   state.json = { ...draft(snapshot.json), dirty: snapshot.jsonDirty };
   state.concat = { ...draft(snapshot.concat), dirty: snapshot.concatDirty };
@@ -150,9 +150,14 @@ export function restoreWorkspace(snapshot: WorkspaceSnapshot): Workspace | null 
   const validConcat = snapshot.concatDirty ? snapshot.lastValidConcat : snapshot.concat;
   if (validConcat) {
     const parsed = parseConcatDocument(validConcat);
-    if (!parsed.ok) return null;
-    state.model = parsed.value.model;
-    state.tokens = parsed.value.tokens;
+    if (parsed.ok) {
+      state.model = parsed.value.model;
+      state.tokens = parsed.value.tokens;
+    } else {
+      // Older snapshots can contain literals that are now reserved as dynamic references.
+      if (state.json.text) state.json.dirty = true;
+      state.concat.dirty = true;
+    }
   }
 
   return dirtySources(state).reduce((current, source) => convert(current, source, false), state);

@@ -10,7 +10,7 @@ Editor para converter e revisar payloads JSON e expressões `concat([...])` do A
 2. Use **Formulário** para editar os campos principais, os parâmetros posicionais do body e o payload de botões quick reply. Os demais campos ficam disponíveis no JSON.
 3. Revise o resultado e use **Copiar** no editor desejado. **Prettify** formata o JSON, e o CONCAT pode ser exibido em formato compacto ou multilinha.
 
-O JSON representa uma referência dinâmica como o valor inteiro de uma string. O conversor coloca a referência fora dos fragmentos literais do CONCAT.
+O JSON representa uma referência dinâmica como o valor inteiro de uma string. O conversor aceita campos de evento (`@event{…}`), de fonte de dados (`#{…}`) e da resposta de uma ação personalizada (`@action{…}`). A expressão é preservada no CONCAT, incluindo campos entre aspas, acessos a coleções e mapas, valores padrão e parâmetros aninhados. Consulte os guias oficiais pelo botão **Documentação**.
 
 ```json
 {

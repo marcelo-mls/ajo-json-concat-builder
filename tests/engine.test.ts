@@ -70,6 +70,50 @@ describe('JSON → CONCAT → JSON', () => {
 });
 
 describe('CONCAT → JSON → CONCAT', () => {
+  it.each([
+    '#{ExperiencePlatform.ProfileFieldGroup.profile.personalEmail.address}',
+    "@event{Clima.precipitacao.'3h'}",
+    '#{Clima.Agora.chuva."acumulado } em mm"}',
+    String.raw`@event{Pedido.status, defaultValue: "Sem \"status\" }"}`,
+    "@event{Pedido.identityMap.entry('Email').first().id}",
+    "#{ExperiencePlatform.Grupo.assinantes.entry('clube').firstEntryKey()}",
+    '#{ExperiencePlatform.Grupo.assinantes.keys()}',
+    '#{ExperiencePlatform.Grupo.filas.at(1).codigo}',
+    '#{ExperiencePlatform.Grupo.horario, defaultValue: (now())}',
+    '@action{BuscarPedido.response.status, defaultValue: @event{Pedido.status}}',
+    '@action{BuscarPedido.response.itens.all(\n  currentActionField.status == "confirmado"\n)}',
+    '#{Weather.main.temperature, params: {\n  location: #{GPS.main.coordinates, params: {city: @event{Profile.address.city}}}\n}}',
+  ])('preserva a referência %s nos dois editores', expression => {
+    const json = JSON.stringify(expression);
+    const model = { kind: 'dynamic', expression };
+    const source = concat(JSON.stringify('"'), expression, JSON.stringify('"'));
+
+    expect(unwrap(parseJson(json))).toEqual(model);
+    expect(unwrap(tokenizeConcat(source)).map(({ value }) => value)).toEqual(['"', expression, '"']);
+    expect(generateJson(unwrap(parseConcat(source)))).toBe(json);
+    expect(generateConcat(unwrap(parseJson(json)))).toBe(source);
+  });
+
+  it.each([
+    '#{Weather.main.temperature, params: {city: @event{Profile.city}}',
+    '#{Weather.main.temperature, params: {city: @event{Profile.city})}}',
+    '@action{Consultar.response.status, defaultValue: "não encontrado}',
+    '#{   }',
+  ])('sinaliza a referência incompleta ou inválida %s', expression => {
+    const invalid = { ok: false, diagnostic: { category: 'syntax', message: expect.stringContaining('Referência dinâmica') } };
+    expect(parseJson(JSON.stringify(expression))).toMatchObject(invalid);
+    expect(parseConcat(concat(JSON.stringify('"'), expression, JSON.stringify('"')))).toMatchObject(invalid);
+  });
+
+  it('mantém referências com texto ao redor como literais', () => {
+    const values = ['Temperatura de #{Clima.Agora.temperatura}', '@action{Busca.status} (exemplo)'];
+    const model = unwrap(parseJson(JSON.stringify(values)));
+    expect(generateConcatTokens(model)).toEqual([{ kind: 'literal', value: JSON.stringify(values) }]);
+    expect(parseConcat(staticConcat(JSON.stringify(values)))).toEqual({ ok: true, value: model });
+    expect(parseConcat(staticConcat(JSON.stringify('#{Clima.Agora.temperatura}'))))
+      .toMatchObject({ ok: false, diagnostic: { category: 'unsupported' } });
+  });
+
   it('aceita espaços, literais consecutivos e vazios, incluindo escapes partidos', () => {
     const source = '  concat (\r\n  [ ' + [
       '{"x":"C:', '\\\\', 'pasta, \\"Olá\\" 😀","literal":"\\u00', 'E1"}', '',

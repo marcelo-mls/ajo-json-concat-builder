@@ -7,6 +7,7 @@ import { Annotation, Compartment, EditorState, StateEffect, StateField, Transact
 import { Decoration, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, placeholder } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import type { Diagnostic } from './engine/model';
+import { scanReference, type ReferenceContinuation } from './engine/reference';
 import type { EditorSide } from './workspace';
 
 const externalChange = Annotation.define<boolean>();
@@ -31,7 +32,7 @@ const diagnosticMark = StateField.define({
 });
 
 const concatLanguage = StreamLanguage.define({
-  startState: () => ({ inString: false }),
+  startState: () => ({ inString: false, reference: undefined as ReferenceContinuation | undefined }),
   languageData: { closeBrackets: { brackets: ['(', '[', '{', '"'] } },
   token(stream, state) {
     if (state.inString) {
@@ -44,7 +45,17 @@ const concatLanguage = StreamLanguage.define({
       return 'string';
     }
     if (stream.eatSpace()) return null;
-    if (stream.match(/@event\{[^}\r\n]*\}?/)) return 'variableName';
+    const reference = state.reference
+      ? scanReference('\n' + stream.string, 0, state.reference)
+      : scanReference(stream.string, stream.pos);
+    if (reference) {
+      const end = reference.end - (state.reference ? 1 : 0);
+      state.reference = reference.kind === 'unfinished' ? reference.continuation : undefined;
+      if (end > stream.pos) {
+        stream.pos = end;
+        return 'variableName';
+      }
+    }
     if (stream.match(/\bconcat\b/)) return 'keyword';
     if (stream.eat('"')) {
       state.inString = true;

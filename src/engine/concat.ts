@@ -1,6 +1,6 @@
 import { locate, ParseError, type ConcatToken, type JsonNode, type Result } from './model';
 import { parseJson, writeJson } from './json';
-import { classifyReference, incompleteReference } from './reference';
+import { incompleteReference, scanReference } from './reference';
 import { readString } from './stringLiteral';
 
 export type ConcatFormat = 'compact' | 'multiline';
@@ -30,19 +30,19 @@ export function tokenizeConcat(source: string): Result<LocatedToken[]> {
       return { kind: 'literal', value: literal.value, start, end: cursor };
     }
 
-    if (source.startsWith('@event', cursor)) {
-      if (source[cursor + 6] !== '{') fail(cursor, incompleteReference);
-      cursor += 7;
-      while (cursor < source.length && !/[{}\r\n]/.test(source[cursor])) cursor++;
-      if (source[cursor] !== '}') fail(start, incompleteReference, 'syntax', cursor);
-      const value = source.slice(start, ++cursor);
-      if (classifyReference(value) !== 'dynamic') fail(start, incompleteReference, 'syntax', cursor);
-      return { kind: 'expression', value, start, end: cursor };
+    const reference = scanReference(source, start);
+    if (reference) {
+      if (reference.kind !== 'complete') fail(start, incompleteReference, 'syntax', reference.end);
+      cursor = reference.end;
+      return { kind: 'expression', value: source.slice(start, cursor), start, end: cursor };
     }
-    if (/['@A-Za-z_$0-9+\-!]/.test(source[cursor] ?? '')) {
-      return fail(start, 'Somente strings com aspas duplas e referências @event são suportadas na lista.', 'unsupported');
+    if (source.startsWith('@event', start) || source.startsWith('@action', start) || source[start] === '#') {
+      fail(start, incompleteReference);
     }
-    return fail(start, 'Esperado um literal de string ou uma referência @event.');
+    if (/['@A-Za-z_$0-9+\-!]/.test(source[start] ?? '')) {
+      return fail(start, 'A lista aceita literais com aspas duplas e referências dinâmicas @event{…}, #{…} ou @action{…}.', 'unsupported');
+    }
+    return fail(start, 'Esperado um literal de string ou uma referência dinâmica.');
   }
 
   try {

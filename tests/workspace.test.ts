@@ -7,6 +7,21 @@ import { createWorkspace, dirtySources, restoreWorkspace, snapshotWorkspace } fr
 afterEach(() => vi.useRealTimers());
 
 describe('workspace', () => {
+  it('preserva os editores quando um literal salvo passa a coincidir com uma referência dinâmica', () => {
+    const json = JSON.stringify({ temperatura: '#{Clima.Agora.temperatura}' });
+    const concat = 'concat([' + JSON.stringify(json) + '])';
+    const restored = restoreWorkspace({
+      json, concat, jsonDirty: false, concatDirty: false, lastValidConcat: '', format: 'compact',
+    });
+
+    expect(restored.json.text).toBe(json);
+    expect(restored.concat.text).toBe(concat);
+    expect(dirtySources(restored)).toEqual(['json', 'concat']);
+    expect(restored.concat.diagnostic?.category).toBe('unsupported');
+    expect(createWorkspace(restored).send({ type: 'resolve', source: 'json' }).concat.text)
+      .toContain(',#{Clima.Agora.temperatura},');
+  });
+
   it('processa a edição salva antes de terminar o debounce ao reabrir', () => {
     vi.useFakeTimers();
     const workspace = createWorkspace('{}');

@@ -41,19 +41,20 @@ test('cola CONCAT, edita o formulário, formata, copia e retorna ao JSON', async
   await page.getByRole('button', { name: 'Formulário', exact: true }).click();
   await page.getByRole('button', { name: 'Adicionar parâmetro' }).click();
   const newParameter = page.getByRole('textbox', { name: 'Parâmetro {{3}}' });
+  const reference = '#{ExperiencePlatform.Perfil.nome, defaultValue: "Contato"}';
   await expect(newParameter).toBeFocused();
-  await newParameter.fill('@event{MeuEvento.novo}');
-  await expect(concat).toContainText('@event{MeuEvento.novo}');
+  await newParameter.fill(reference);
+  await expect(concat).toContainText(',' + reference + ',');
   await page.getByRole('button', { name: 'Subir {{3}}' }).click();
-  await expect(page.getByRole('textbox', { name: 'Parâmetro {{2}}' })).toHaveValue('@event{MeuEvento.novo}');
+  await expect(page.getByRole('textbox', { name: 'Parâmetro {{2}}' })).toHaveValue(reference);
   await page.getByRole('button', { name: 'Duplicar {{2}}' }).click();
-  await expect(page.getByRole('textbox', { name: 'Parâmetro {{3}}' })).toHaveValue('@event{MeuEvento.novo}');
+  await expect(page.getByRole('textbox', { name: 'Parâmetro {{3}}' })).toHaveValue(reference);
   await page.getByRole('button', { name: 'Excluir {{3}}' }).click();
   await expect(page.getByRole('textbox', { name: 'Payload', exact: true })).toHaveValue('Resposta de exemplo');
 
   await page.getByRole('button', { name: 'JSON', exact: true }).click();
   const changed = JSON.parse(await editorText(json));
-  expect(changed.components[0].parameters[1].text).toBe('@event{MeuEvento.novo}');
+  expect(changed.components[0].parameters[1].text).toBe(reference);
   expect(changed.components[1].buttonIndex).toBe(0);
   await paste(page, json, JSON.stringify({ ...changed, extra: 'Preservado' }));
   await expect(concat).toContainText('Preservado');
@@ -84,6 +85,27 @@ test('cola CONCAT, edita o formulário, formata, copia e retorna ao JSON', async
   await paste(page, concat, output);
   await expect.poll(() => editorText(json)).toBe(formatted);
   expect(external).toEqual([]);
+});
+
+test('abre a documentação oficial sem sair do workspace', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const controls = page.locator('.header-actions > button');
+  await expect(controls.nth(1)).toHaveAccessibleName('Limpar workspace');
+  const button = controls.nth(2);
+  await expect(button).toHaveAccessibleName('Documentação');
+  await expect(controls.nth(3)).toHaveAccessibleName(/Usar tema/);
+
+  await button.press('Enter');
+  const modal = page.getByRole('dialog', { name: 'Documentação' });
+  await expect(modal).toBeVisible();
+  await expect(modal.getByRole('link')).toHaveCount(7);
+  await expect(modal.getByRole('link', { name: 'String Functions do AJO: concat()', exact: true })).toHaveAttribute('href', /string-functions#concat$/);
+  await expect(modal.getByRole('link', { name: 'Como referenciar campos dinâmicos', exact: true })).toHaveAttribute('href', /experienceleague\.adobe\.com\/.*\/field-references$/);
+  await expect(modal.getByRole('link', { name: /templates da Meta/ })).toHaveAttribute('target', '_blank');
+  await page.keyboard.press('Escape');
+  await expect(modal).toBeHidden();
+  await expect(button).toBeFocused();
 });
 
 test('preserva cursor, histórico e rascunhos concorrentes', async ({ page, context }) => {

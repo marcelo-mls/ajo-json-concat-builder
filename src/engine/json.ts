@@ -44,7 +44,7 @@ export function parseJson(source: string, { dynamicAt, literalReferences }: Pars
 
     const referenceKind = classifyReference(parsed.value);
     if (dynamicAt && referenceKind !== 'static') {
-      fail(start, 'Esta string literal coincide com a sintaxe reservada para @event no editor JSON.', 'unsupported', cursor);
+      fail(start, 'Esta string literal coincide com a sintaxe de uma referência dinâmica no editor JSON.', 'unsupported', cursor);
     }
     if (referenceKind === 'dynamic') return { kind: 'dynamic', expression: parsed.value };
     if (referenceKind === 'incomplete') fail(start, incompleteReference, 'syntax', cursor);
