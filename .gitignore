@@ -1,0 +1,5 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+/contexto-ajo-json-concat-builder.md
